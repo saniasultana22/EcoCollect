@@ -2,12 +2,12 @@
 import streamlit as st
 
 COLORS = {
-    "PENDING": ("#fdebd0", "#8a5a00"),
-    "APPROVED": ("#d6eaf8", "#1b4f72"),
-    "ASSIGNED": ("#e8daef", "#5b2c6f"),
-    "IN_PROGRESS": ("#fcf3cf", "#7d6608"),
-    "COMPLETED": ("#d5f5e3", "#186a3b"),
-    "CANCELLED": ("#f2d7d5", "#922b21"),
+    "PENDING": ("#FCE8C5", "#8A5A00"),
+    "APPROVED": ("#DCEAF5", "#245477"),
+    "ASSIGNED": ("#E9DDF0", "#654477"),
+    "IN_PROGRESS": ("#FFF1C9", "#806000"),
+    "COMPLETED": ("#D8F0DF", "#216642"),
+    "CANCELLED": ("#F5DEDA", "#994B40"),
 }
 
 
@@ -16,88 +16,123 @@ def inject_css():
     <style>
 
     :root {
-        --primary-color: #1B4034;
+        --primary-color: #247653 !important;
+        --secondary-background-color: #EFEEE8 !important;
     }
 
+    /* Main application */
     .stApp {
-        background-color: #F4F3EF;
-        color: #25352D;
+        background-color: #F4F3EF !important;
+        color: #263B30 !important;
     }
 
-    h1, h2, h3, h4 {
+    /* All headings */
+    h1, h2, h3, h4, h5, h6 {
         color: #1B4034 !important;
+    }
+
+    /* General text */
+    .stApp p,
+    .stApp label,
+    .stApp span,
+    .stApp li {
+        color: #35483D;
     }
 
     /* All buttons */
     .stButton button,
     .stFormSubmitButton button,
-    button[data-testid="stBaseButton-primary"] {
-        background-color: #1B4034 !important;
-        color: white !important;
-        border: 1px solid #1B4034 !important;
+    button[data-testid="stBaseButton-primary"],
+    button[kind="primary"] {
+        background-color: #247653 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #247653 !important;
         border-radius: 8px !important;
     }
 
+    /* Button hover */
     .stButton button:hover,
-    .stFormSubmitButton button:hover {
-        background-color: #2E7657 !important;
-        border-color: #2E7657 !important;
-        color: white !important;
+    .stFormSubmitButton button:hover,
+    button[data-testid="stBaseButton-primary"]:hover {
+        background-color: #398B65 !important;
+        border-color: #398B65 !important;
+        color: #FFFFFF !important;
     }
 
-    /* Tabs - remove red text */
+    /* Tabs */
     button[data-baseweb="tab"],
     button[data-baseweb="tab"] * {
-        color: #35483D !important;
+        color: #247653 !important;
     }
 
     button[data-baseweb="tab"][aria-selected="true"],
     button[data-baseweb="tab"][aria-selected="true"] * {
-        color: #1B4034 !important;
+        color: #175438 !important;
     }
 
-    /* Tab underline */
-    div[data-baseweb="tab-highlight"] {
-        background-color: #2E7657 !important;
+    div[data-baseweb="tab-highlight"],
+    div[data-baseweb="tab-border"] {
+        background-color: #398B65 !important;
     }
 
-    /* Input fields - remove red focus border */
+    /* Navigation links */
+    a,
+    a:visited,
+    a:hover {
+        color: #247653 !important;
+    }
+
+    /* Sidebar navigation */
+    section[data-testid="stSidebar"] {
+        background-color: #EFEEE8 !important;
+    }
+
+    section[data-testid="stSidebar"] a {
+        color: #247653 !important;
+    }
+
+    /* Input fields */
+    input:focus,
+    textarea:focus,
     div[data-baseweb="input"]:focus-within,
     div[data-baseweb="textarea"]:focus-within,
     div[data-baseweb="select"]:focus-within {
-        border-color: #2E7657 !important;
-        box-shadow: 0 0 0 1px #2E7657 !important;
+        border-color: #398B65 !important;
+        box-shadow: 0 0 0 1px #398B65 !important;
     }
 
-    input:focus,
-    textarea:focus {
-        border-color: #2E7657 !important;
-        outline-color: #2E7657 !important;
-        box-shadow: none !important;
+    /* Checkboxes and radio */
+    input[type="checkbox"],
+    input[type="radio"] {
+        accent-color: #247653 !important;
     }
 
-    /* Links */
-    a, a:visited {
-        color: #2E7657 !important;
-    }
-
-    a:hover {
-        color: #1B4034 !important;
-    }
-
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background-color: #EFEEE8;
+    /* Select boxes */
+    div[data-baseweb="select"] {
+        border-color: #D1D8D0 !important;
     }
 
     /* Metrics */
     div[data-testid="stMetric"] {
-        background: #FFFFFF;
+        background-color: #FFFFFF !important;
         padding: 14px 18px;
+        border-radius: 12px;
+        border: 1px solid #E0E5DD;
+    }
+
+    /* Forms and cards */
+    div[data-testid="stForm"] {
+        border-color: #D8DED6 !important;
         border-radius: 12px;
     }
 
-    /* Status pills */
+    /* Dataframes */
+    div[data-testid="stDataFrame"] {
+        border: 1px solid #D8DED6;
+        border-radius: 10px;
+    }
+
+    /* Status badges */
     .pill {
         padding: 2px 10px;
         border-radius: 12px;
@@ -111,7 +146,8 @@ def inject_css():
 
 
 def pill(status):
-    bg, fg = COLORS.get(status, ("#eee", "#333"))
+    bg, fg = COLORS.get(status, ("#EEEEEE", "#333333"))
+
     return (
         f'<span class="pill" '
         f'style="background:{bg};color:{fg}">'
