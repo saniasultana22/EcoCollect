@@ -38,14 +38,35 @@ CREATE TABLE IF NOT EXISTS chat_messages(
 
 # Columns added after the first release: applied to older databases automatically.
 NEW_COLUMNS = {
-    "users": [("active", "INTEGER DEFAULT 1"), ("service_area", "TEXT"), ("vehicle_no", "TEXT"),
-              ("updated_at", "TEXT"), ("created_by", "INTEGER")],
-    "pickups": [("geo_source", "TEXT"), ("geo_quality", "TEXT"), ("geo_address", "TEXT"), ("weight_kg", "REAL"),
-                ("qr_used_at", "TEXT"), ("verified_by", "INTEGER"), ("verify_method", "TEXT"),
-                ("completion_note", "TEXT"), ("cancel_reason", "TEXT"), ("updated_at", "TEXT")],
-    "ledger": [("kind", "TEXT"), ("actor_id", "INTEGER")],
-    "redemptions": [("reward_id", "INTEGER"), ("status", "TEXT DEFAULT 'ISSUED'")],
+    "users": [
+        ("active", "INTEGER DEFAULT 1"),
+        ("service_area", "TEXT"),
+        ("vehicle_no", "TEXT"),
+        ("updated_at", "TEXT"),
+        ("created_by", "INTEGER"),
+    ],
+    "pickups": [
+        ("geo_source", "TEXT"),
+        ("geo_quality", "TEXT"),
+        ("geo_address", "TEXT"),
+        ("weight_kg", "REAL"),
+        ("qr_used_at", "TEXT"),
+        ("verified_by", "INTEGER"),
+        ("verify_method", "TEXT"),
+        ("completion_note", "TEXT"),
+        ("cancel_reason", "TEXT"),
+        ("updated_at", "TEXT"),
+    ],
+    "ledger": [
+        ("kind", "TEXT"),
+        ("actor_id", "INTEGER"),
+    ],
+    "redemptions": [
+        ("reward_id", "INTEGER"),
+        ("status", "TEXT DEFAULT 'ISSUED'"),
+    ],
 }
+
 _READY = set()
 
 
@@ -64,7 +85,11 @@ def now():
 
 
 def _conn():
-    c = sqlite3.connect(db_path(), timeout=15, isolation_level=None)  # autocommit; tx() manages transactions
+    c = sqlite3.connect(
+        db_path(),
+        timeout=15,
+        isolation_level=None
+    )
     c.row_factory = sqlite3.Row
     return c
 
@@ -92,7 +117,7 @@ def execute(sql, params=()):
 
 @contextmanager
 def tx():
-    """One atomic write transaction. Use c.execute(...) inside; any exception rolls everything back."""
+    """One atomic write transaction. Any exception rolls everything back."""
     c = _conn()
     try:
         c.execute("BEGIN IMMEDIATE")
@@ -110,62 +135,174 @@ def tx():
 
 def _migrate():
     for table, cols in NEW_COLUMNS.items():
-        have = {r["name"] for r in query(f"PRAGMA table_info({table})")}
+        have = {
+            r["name"]
+            for r in query(f"PRAGMA table_info({table})")
+        }
+
         for name, decl in cols:
             if name not in have:
-                execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+                execute(
+                    f"ALTER TABLE {table} ADD COLUMN {name} {decl}"
+                )
+
     # Backfill values for rows created by earlier releases.
     execute("UPDATE users SET active=1 WHERE active IS NULL")
-    execute("CREATE INDEX IF NOT EXISTS ix_pickups_agent ON pickups(agent_id, status)")
-    execute("CREATE INDEX IF NOT EXISTS ix_chat_user ON chat_messages(user_id, id)")
-    execute("UPDATE ledger SET kind='PICKUP' WHERE kind IS NULL AND pickup_id IS NOT NULL AND points>0")
-    execute("UPDATE ledger SET kind='REDEEM' WHERE kind IS NULL AND points<0")
-    execute("UPDATE ledger SET kind='ADJUST' WHERE kind IS NULL")
-    execute("UPDATE redemptions SET status='ISSUED' WHERE status IS NULL")
+
+    execute(
+        "CREATE INDEX IF NOT EXISTS ix_pickups_agent "
+        "ON pickups(agent_id, status)"
+    )
+
+    execute(
+        "CREATE INDEX IF NOT EXISTS ix_chat_user "
+        "ON chat_messages(user_id, id)"
+    )
+
+    execute(
+        "UPDATE ledger SET kind='PICKUP' "
+        "WHERE kind IS NULL AND pickup_id IS NOT NULL AND points>0"
+    )
+
+    execute(
+        "UPDATE ledger SET kind='REDEEM' "
+        "WHERE kind IS NULL AND points<0"
+    )
+
+    execute(
+        "UPDATE ledger SET kind='ADJUST' "
+        "WHERE kind IS NULL"
+    )
+
+    execute(
+        "UPDATE redemptions SET status='ISSUED' "
+        "WHERE status IS NULL"
+    )
+
     from core.areas import AREAS
-    centres = {(round(a, 5), round(b, 5)) for a, b in AREAS.values()}
-    for r in query("SELECT id,lat,lon FROM pickups WHERE geo_source IS NULL AND lat IS NOT NULL AND lon IS NOT NULL"):
-        src = "area" if (round(r["lat"], 5), round(r["lon"], 5)) in centres else "user"
-        execute("UPDATE pickups SET geo_source=? WHERE id=?", (src, r["id"]))  # 'area' = not a real location
+
+    centres = {
+        (round(a, 5), round(b, 5))
+        for a, b in AREAS.values()
+    }
+
+    for r in query(
+        "SELECT id, lat, lon FROM pickups "
+        "WHERE geo_source IS NULL AND lat IS NOT NULL AND lon IS NOT NULL"
+    ):
+        src = (
+            "area"
+            if (
+                round(r["lat"], 5),
+                round(r["lon"], 5)
+            ) in centres
+            else "user"
+        )
+
+        execute(
+            "UPDATE pickups SET geo_source=? WHERE id=?",
+            (src, r["id"])
+        )
+
     try:
-        execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_ledger_pickup ON ledger(pickup_id) WHERE kind='PICKUP'")
-        execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_redemption_code ON redemptions(code)")
+        execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_ledger_pickup "
+            "ON ledger(pickup_id) WHERE kind='PICKUP'"
+        )
+
+        execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_redemption_code "
+            "ON redemptions(code)"
+        )
+
     except sqlite3.Error:
-        pass  # legacy duplicates: leave the data untouched rather than lose it
+        # Legacy duplicates are preserved.
+        pass
 
 
 def _repair_qr_tokens():
-    """Re-issue missing / unverifiable QR tokens (e.g. signed with an old secret) for open pickups."""
+    """Repair missing or unverifiable QR tokens for open pickups."""
     from core import qr
-    for r in query("SELECT id, qr_token FROM pickups WHERE status NOT IN ('COMPLETED','CANCELLED')"):
+
+    for r in query(
+        "SELECT id, qr_token FROM pickups "
+        "WHERE status NOT IN ('COMPLETED','CANCELLED')"
+    ):
         if not r["qr_token"] or qr.parse(r["qr_token"]) != r["id"]:
-            execute("UPDATE pickups SET qr_token=? WHERE id=?", (qr.make_token(r["id"]), r["id"]))
-            execute("INSERT INTO pickup_events(pickup_id,actor_id,action,note,created_at) VALUES(?,?,?,?,?)",
-                    (r["id"], None, "QR_REISSUED", "Token repaired during upgrade", now()))
+
+            execute(
+                "UPDATE pickups SET qr_token=? WHERE id=?",
+                (qr.make_token(r["id"]), r["id"])
+            )
+
+            execute(
+                "INSERT INTO pickup_events "
+                "(pickup_id, actor_id, action, note, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    r["id"],
+                    None,
+                    "QR_REISSUED",
+                    "Token repaired during upgrade",
+                    now()
+                )
+            )
 
 
 def init_db():
     path = db_path()
+
     if path in _READY:
         return
+
     c = _conn()
-    c.executescript(SCHEMA)
-    c.close()
+    try:
+        c.executescript(SCHEMA)
+    finally:
+        c.close()
+
     execute("PRAGMA journal_mode=WAL")
+
     _migrate()
+
     from core import auth, rewards
-    # Demo accounts are created only on a brand-new database (when the role has no account at all), so agents
-    # that the admin renames or deactivates are never re-created behind their back.
-    seeds = [("Admin", "admin@ecocollect.com", "admin123", "ADMIN"),
-             ("Agent Ravi", "agent@ecocollect.com", "agent123", "AGENT"),
-             ("Agent Meena", "agent2@ecocollect.com", "agent123", "AGENT")]
-    have_role = {r["role"] for r in query("SELECT DISTINCT role FROM users")}
+
+    # Demo accounts are inserted only if their email does not exist.
+    # INSERT OR IGNORE prevents duplicate-email IntegrityError.
+    seeds = [
+        ("Admin", "admin@ecocollect.com", "admin123", "ADMIN"),
+        ("Agent Ravi", "agent@ecocollect.com", "agent123", "AGENT"),
+        ("Agent Meena", "agent2@ecocollect.com", "agent123", "AGENT"),
+    ]
+
     for name, email, pw, role in seeds:
-        if role in have_role:
-            continue  # this role already has accounts: never re-create demo ones
-        if not one("SELECT id FROM users WHERE email=?", (email,)):
-            execute("INSERT INTO users(name,email,phone,password_hash,role,created_at,active) VALUES(?,?,?,?,?,?,1)",
-                    (name, email, "9999999999", auth.hash_password(pw), role, now()))
+
+        existing = one(
+            "SELECT id FROM users WHERE email=?",
+            (email,)
+        )
+
+        if existing:
+            continue
+
+        execute(
+            """
+            INSERT OR IGNORE INTO users
+            (name, email, phone, password_hash, role, created_at, active)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
+            """,
+            (
+                name,
+                email,
+                "9999999999",
+                auth.hash_password(pw),
+                role,
+                now()
+            )
+        )
+
     rewards.seed_defaults()
+
     _repair_qr_tokens()
+
     _READY.add(path)
