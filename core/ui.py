@@ -15,64 +15,74 @@ def inject_css():
     st.markdown("""
     <style>
 
-    /* EcoCollect Original Theme */
+    :root {
+        --primary-color: #1B4034;
+    }
+
     .stApp {
         background-color: #F4F3EF;
         color: #25352D;
     }
 
-    /* Headings */
     h1, h2, h3, h4 {
         color: #1B4034 !important;
     }
 
-    /* All Buttons */
-    .stButton > button,
-    .stFormSubmitButton > button,
+    /* All buttons */
+    .stButton button,
+    .stFormSubmitButton button,
     button[data-testid="stBaseButton-primary"] {
         background-color: #1B4034 !important;
         color: white !important;
         border: 1px solid #1B4034 !important;
         border-radius: 8px !important;
-        font-weight: 600 !important;
     }
 
-    /* Button Hover */
-    .stButton > button:hover,
-    .stFormSubmitButton > button:hover,
-    button[data-testid="stBaseButton-primary"]:hover {
+    .stButton button:hover,
+    .stFormSubmitButton button:hover {
         background-color: #2E7657 !important;
-        color: white !important;
         border-color: #2E7657 !important;
+        color: white !important;
     }
 
-    /* Tabs */
-    button[data-baseweb="tab"] {
+    /* Tabs - remove red text */
+    button[data-baseweb="tab"],
+    button[data-baseweb="tab"] * {
         color: #35483D !important;
     }
 
-    button[data-baseweb="tab"][aria-selected="true"] {
+    button[data-baseweb="tab"][aria-selected="true"],
+    button[data-baseweb="tab"][aria-selected="true"] * {
         color: #1B4034 !important;
     }
 
+    /* Tab underline */
     div[data-baseweb="tab-highlight"] {
         background-color: #2E7657 !important;
     }
 
+    /* Input fields - remove red focus border */
+    div[data-baseweb="input"]:focus-within,
+    div[data-baseweb="textarea"]:focus-within,
+    div[data-baseweb="select"]:focus-within {
+        border-color: #2E7657 !important;
+        box-shadow: 0 0 0 1px #2E7657 !important;
+    }
+
+    input:focus,
+    textarea:focus {
+        border-color: #2E7657 !important;
+        outline-color: #2E7657 !important;
+        box-shadow: none !important;
+    }
+
     /* Links */
-    a {
+    a, a:visited {
         color: #2E7657 !important;
     }
 
     a:hover {
         color: #1B4034 !important;
-    }
-
-    /* Input Focus */
-    input:focus,
-    textarea:focus {
-        border-color: #2E7657 !important;
-        box-shadow: 0 0 0 1px #2E7657 !important;
     }
 
     /* Sidebar */
@@ -87,7 +97,7 @@ def inject_css():
         border-radius: 12px;
     }
 
-    /* Status Pills */
+    /* Status pills */
     .pill {
         padding: 2px 10px;
         border-radius: 12px;
